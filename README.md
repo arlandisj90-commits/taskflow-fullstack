@@ -48,3 +48,7 @@ SQLite provides persistent task storage.
 
 ## Status
 Working prototype — portfolio project.
+
+## Application Preview
+
+![TaskFlow application screenshot](taskflow.jpeg)
