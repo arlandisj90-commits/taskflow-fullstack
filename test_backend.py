@@ -1,26 +1,55 @@
-﻿from fastapi.testclient import TestClient
+﻿import pytest
+from fastapi.testclient import TestClient
 from main import app
 
-with TestClient(app) as client:
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def create_task(client):
+    response = client.post("/tasks", json={"title": "Pytest test task"})
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_home(client):
     assert client.get("/").status_code == 200
-    print("HOME: PASSED")
 
-    r = client.post("/tasks", json={"title": "Build React frontend"})
-    assert r.status_code == 201, r.text
-    task_id = r.json()["id"]
-    print("CREATE: PASSED")
 
-    assert any(t["id"] == task_id for t in client.get("/tasks").json())
-    print("READ: PASSED")
+def test_create_task(client):
+    task = create_task(client)
+    assert task["title"] == "Pytest test task"
+    client.delete(f"/tasks/{task['id']}")
 
-    r = client.patch(f"/tasks/{task_id}", json={"completed": True})
-    assert r.status_code == 200 and r.json()["completed"]
-    print("UPDATE: PASSED")
 
-    assert client.delete(f"/tasks/{task_id}").status_code == 200
-    print("DELETE: PASSED")
+def test_read_tasks(client):
+    task = create_task(client)
+    response = client.get("/tasks")
+    assert response.status_code == 200
+    assert any(item["id"] == task["id"] for item in response.json())
+    client.delete(f"/tasks/{task['id']}")
 
-    assert client.delete("/tasks/999999").status_code == 404
-    print("ERROR HANDLING: PASSED")
 
-print("ALL TESTS PASSED")
+def test_update_task(client):
+    task = create_task(client)
+    response = client.patch(
+        f"/tasks/{task['id']}",
+        json={"completed": True}
+    )
+    assert response.status_code == 200
+    assert response.json()["completed"] is True
+    client.delete(f"/tasks/{task['id']}")
+
+
+def test_delete_task(client):
+    task = create_task(client)
+    response = client.delete(f"/tasks/{task['id']}")
+    assert response.status_code == 200
+
+
+def test_delete_missing_task(client):
+    response = client.delete("/tasks/999999")
+    assert response.status_code == 404
